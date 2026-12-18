@@ -1,0 +1,156 @@
+{
+  "name": "devforge-mcp",
+  "displayName": "DevForge MCP",
+  "description": "Built-in DevForge MCP server. Local loopback sessions and private DevSpace access through Nomen OAuth 2.1, with token-saving workbench tools.",
+  "version": "1.0.0",
+  "publisher": "devforge",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "vscode": "^1.85.0",
+    "node": ">=22"
+  },
+  "categories": [
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "devforge.mcp.focus",
+        "title": "DevForge: Focus MCP Panel"
+      },
+      {
+        "command": "devforge.mcp.toggle",
+        "title": "DevForge: Toggle MCP Server"
+      },
+      {
+        "command": "devforge.mcp.connectDevSpace",
+        "title": "DevForge: Connect Private DevSpace"
+      },
+      {
+        "command": "devforge.mcp.disconnectDevSpace",
+        "title": "DevForge: Disconnect Private DevSpace"
+      },
+      {
+        "command": "devforge.mcp.copyClientConfig",
+        "title": "DevForge: Copy AI Client Config"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "devforge-mcp",
+          "title": "DevForge MCP",
+          "icon": "media/devforge-mcp.svg"
+        }
+      ]
+    },
+    "views": {
+      "devforge-mcp": [
+        {
+          "id": "devforge.mcp.panel",
+          "name": "DevForge MCP",
+          "type": "webview"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "DevForge MCP",
+      "properties": {
+        "devforge.mcp.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Listen for AI clients on the built-in MCP server."
+        },
+        "devforge.mcp.mode": {
+          "type": "string",
+          "enum": [
+            "host",
+            "local",
+            "devspace"
+          ],
+          "default": "host",
+          "description": "How AI clients authenticate. Host follows the process launch mode."
+        },
+        "devforge.mcp.port": {
+          "type": "number",
+          "default": 8095,
+          "minimum": 1,
+          "maximum": 65535,
+          "description": "Loopback port for the MCP server."
+        },
+        "devforge.mcp.groups.workspace": {
+          "type": "boolean",
+          "default": true,
+          "description": "Expose workspace and language-server tools."
+        },
+        "devforge.mcp.groups.editor": {
+          "type": "boolean",
+          "default": true,
+          "description": "Expose editor, diagnostics, and edit tools."
+        },
+        "devforge.mcp.groups.terminal": {
+          "type": "boolean",
+          "default": true,
+          "description": "Expose task and bounded command tools."
+        },
+        "devforge.mcp.groups.git": {
+          "type": "boolean",
+          "default": true,
+          "description": "Expose git tools."
+        },
+        "devforge.mcp.groups.ui": {
+          "type": "boolean",
+          "default": true,
+          "description": "Expose allowlisted workbench UI tools."
+        },
+        "devforge.nomen.issuer": {
+          "type": "string",
+          "default": "",
+          "description": "Nomen issuer URL. Leave empty to use NOMEN_ISSUER from the environment."
+        },
+        "devforge.nomen.audience": {
+          "type": "string",
+          "default": "devforge",
+          "description": "Expected access-token audience."
+        },
+        "devforge.nomen.scope": {
+          "type": "string",
+          "default": "devforge:mcp",
+          "description": "Required access-token scope."
+        },
+        "devforge.nomen.clientId": {
+          "type": "string",
+          "default": "devforge",
+          "description": "Public OAuth client id for the loopback connect flow."
+        },
+        "devforge.nomen.publicMcpUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Public MCP URL copied into DevSpace client configs. Leave empty to advertise the loopback endpoint."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "bundle": "node scripts/bundle.mjs",
+    "package:vsix": "npm run bundle && vsce package --allow-missing-repository --no-dependencies -o devforge-mcp.vsix",
+    "verify:vsix": "node scripts/verify-vsix.mjs",
+    "test": "node --experimental-strip-types --test src/test/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.21",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.5",
+    "typescript": "^5.8.3"
+  }
+}

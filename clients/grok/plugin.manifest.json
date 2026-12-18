@@ -1,0 +1,14 @@
+{
+  "contract": "devforge.client.v1",
+  "id": "devforge.grok",
+  "displayName": "DevForge",
+  "client": "grok",
+  "transport": "streamable-http",
+  "protocolVersion": "2025-11-25",
+  "auth": {
+    "local": "bearer-session",
+    "devspace": "oauth2.1-pkce"
+  },
+  "entry": "./src/plugin.ts",
+  "instructions": "Use DevForge tools instead of dumping files. Start with workspace roots and symbols, read bounded ranges, check diagnostics, and apply structured edits."
+}

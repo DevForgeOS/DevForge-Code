@@ -1,0 +1,16 @@
+{
+  "name": "devforge-clients",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "DevForge AI client adapters on the devforge.client.v1 contract. Grok is the reference HTTP plugin. Codex and Claude ship matching setup generators.",
+  "license": "MIT",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --experimental-strip-types --test test/*.test.ts grok/test/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.21",
+    "typescript": "^5.8.3"
+  }
+}

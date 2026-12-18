@@ -1,0 +1,22 @@
+{
+  "name": "devforge-extension-pack",
+  "private": true,
+  "version": "1.0.0",
+  "description": "DevForge MCP extension and AI client kit. Installs into stock VS Code, Cursor, VSCodium, and openvscode-server.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "extensions/devforge-mcp",
+    "clients"
+  ],
+  "scripts": {
+    "typecheck": "npm run typecheck -w devforge-mcp && npm run typecheck -w devforge-clients",
+    "bundle": "npm run bundle -w devforge-mcp",
+    "package:vsix": "npm run package:vsix -w devforge-mcp",
+    "test": "npm run test -w devforge-mcp && npm run test -w devforge-clients",
+    "verify": "npm run typecheck && npm test && npm run package:vsix && npm run verify:vsix -w devforge-mcp"
+  }
+}

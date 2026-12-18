@@ -1,0 +1,13 @@
+{
+  "contract": "devforge.client.v1",
+  "id": "devforge.codex",
+  "displayName": "DevForge",
+  "client": "codex",
+  "transport": "streamable-http",
+  "protocolVersion": "2025-11-25",
+  "auth": {
+    "local": "bearer-session",
+    "devspace": "oauth2.1-pkce"
+  },
+  "setup": "./src/setup.ts"
+}
