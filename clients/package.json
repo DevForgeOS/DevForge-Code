@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "1.0.0",
-  "description": "DevForge AI client adapters on the devforge.client.v1 contract. Grok is the reference HTTP plugin. Codex and Claude ship matching setup generators.",
+  "description": "DevForgeOS AI client adapters on the devforge.client.v1 contract. Grok is the reference HTTP plugin. Codex and Claude ship matching setup generators.",
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",

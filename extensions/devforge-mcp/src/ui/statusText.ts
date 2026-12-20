@@ -6,5 +6,5 @@
 export function formatStatusText(input: { mode: 'local' | 'devspace'; running: boolean; sessions: number }): string {
 	const mode = input.mode === 'devspace' ? 'DevSpace' : 'Local';
 	const state = input.running ? 'Running' : 'Stopped';
-	return `$(server) DevForge ${mode} · MCP ${state} · ${input.sessions}`;
+	return `$(server) DevForgeOS ${mode} · MCP ${state} · ${input.sessions}`;
 }

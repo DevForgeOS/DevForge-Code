@@ -7,7 +7,9 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import { AuditLog } from '../audit/ringBuffer.ts';
 import { authorizeRequest, type AuthConfig } from '../auth/guard.ts';
+import { bearerToken } from '../auth/sessionToken.ts';
 import type { DevForgeHost } from '../host/contract.ts';
+import type { RemoteBridge } from '../remote/remoteSession.ts';
 import { LOOPBACK_HOST } from '../runtime/config.ts';
 import { TOKEN_SAVING_INSTRUCTIONS } from '../setup/instructions.ts';
 import { dispatchTool, listVisibleTools, type ToolCallResult } from '../tools/dispatch.ts';
@@ -26,6 +28,7 @@ export interface McpHttpOptions {
 	readonly audit?: AuditLog;
 	readonly publicBaseUrl?: string;
 	readonly projectsRoot?: string;
+	readonly remote?: RemoteBridge;
 }
 
 interface Session {
@@ -160,7 +163,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse, optio
 		res.end();
 		return;
 	}
-	const result = await dispatchRpc(rpc.method, rpc.params, options, audit, session, decision.workspace);
+	const result = await dispatchRpc(rpc.method, rpc.params, options, audit, session, decision.workspace, bearerToken(headerString(req.headers.authorization)));
 	if ('error' in result) {
 		json(res, 200, { jsonrpc: '2.0', id: rpc.id, error: result.error });
 		return;
@@ -168,7 +171,7 @@ async function handle(req: http.IncomingMessage, res: http.ServerResponse, optio
 	json(res, 200, { jsonrpc: '2.0', id: rpc.id, result: result.result });
 }
 
-async function dispatchRpc(method: string, params: unknown, options: McpHttpOptions, audit: AuditLog, session: Session, workspace: string | undefined): Promise<{ result: unknown } | { error: { code: number; message: string } }> {
+async function dispatchRpc(method: string, params: unknown, options: McpHttpOptions, audit: AuditLog, session: Session, workspace: string | undefined, callerToken: string | undefined): Promise<{ result: unknown } | { error: { code: number; message: string } }> {
 	const groups = typeof options.groups === 'function' ? options.groups() : options.groups;
 	if (method === 'ping') {
 		return { result: {} };
@@ -188,7 +191,9 @@ async function dispatchRpc(method: string, params: unknown, options: McpHttpOpti
 			client: session.client,
 			name: body.name,
 			args: body.arguments ?? {},
-			...(workspace ? { workspaceClaim: workspace } : {})
+			...(workspace ? { workspaceClaim: workspace } : {}),
+			...(callerToken ? { callerToken } : {}),
+			...(options.remote ? { remote: options.remote } : {})
 		});
 		return { result: { content: call.content, structuredContent: call.structuredContent, isError: call.isError } };
 	}
@@ -209,7 +214,7 @@ async function dispatchRpc(method: string, params: unknown, options: McpHttpOpti
 		if (typeof uri !== 'string') {
 			return { error: { code: -32602, message: 'uri is required' } };
 		}
-		const text = await readResource(uri, options, audit, workspace);
+		const text = await readResource(uri, options, audit, workspace, callerToken);
 		if (text === undefined) {
 			return { error: { code: -32002, message: 'resource not found' } };
 		}
@@ -218,7 +223,7 @@ async function dispatchRpc(method: string, params: unknown, options: McpHttpOpti
 	return { error: { code: -32601, message: `method not found: ${method}` } };
 }
 
-async function readResource(uri: string, options: McpHttpOptions, audit: AuditLog, workspace: string | undefined): Promise<string | undefined> {
+async function readResource(uri: string, options: McpHttpOptions, audit: AuditLog, workspace: string | undefined, callerToken: string | undefined): Promise<string | undefined> {
 	if (uri === 'devforge://session/mode') {
 		return JSON.stringify({ mode: options.mode, projectsRoot: options.projectsRoot ?? null });
 	}
@@ -227,11 +232,11 @@ async function readResource(uri: string, options: McpHttpOptions, audit: AuditLo
 	}
 	const groups = typeof options.groups === 'function' ? options.groups() : options.groups;
 	if (uri === 'devforge://workspace/roots') {
-		const call = await dispatchTool({ host: options.workspace, groups, audit, client: 'resource', name: 'devforge_workspace_roots', args: {}, ...(workspace ? { workspaceClaim: workspace } : {}) });
+		const call = await dispatchTool({ host: options.workspace, groups, audit, client: 'resource', name: 'devforge_workspace_roots', args: {}, ...(workspace ? { workspaceClaim: workspace } : {}), ...(callerToken ? { callerToken } : {}), ...(options.remote ? { remote: options.remote } : {}) });
 		return call.content[0].text;
 	}
 	if (uri === 'devforge://workspace/diagnostics') {
-		const call = await dispatchTool({ host: options.workspace, groups, audit, client: 'resource', name: 'devforge_diagnostics', args: {}, ...(workspace ? { workspaceClaim: workspace } : {}) });
+		const call = await dispatchTool({ host: options.workspace, groups, audit, client: 'resource', name: 'devforge_diagnostics', args: {}, ...(workspace ? { workspaceClaim: workspace } : {}), ...(callerToken ? { callerToken } : {}), ...(options.remote ? { remote: options.remote } : {}) });
 		return call.content[0].text;
 	}
 	return undefined;

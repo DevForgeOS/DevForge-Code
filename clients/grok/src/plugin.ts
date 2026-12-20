@@ -49,7 +49,7 @@ export async function connectDevForge(profile: ConnectionProfile, fetchImpl: typ
 			sessionId = next;
 		}
 		if (!response.ok) {
-			throw new Error(`DevForge MCP ${response.status}: ${await response.text()}`);
+			throw new Error(`DevForgeOS MCP ${response.status}: ${await response.text()}`);
 		}
 		if (response.status === 202) {
 			return {};
