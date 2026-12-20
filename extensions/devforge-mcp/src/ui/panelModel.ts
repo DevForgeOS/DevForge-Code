@@ -4,6 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import type { AuditEntry } from '../audit/ringBuffer.ts';
+import type { RemoteDevSpace } from '../remote/serverClient.ts';
 import type { ClientKind } from '../setup/clientSetup.ts';
 
 export interface PanelState {
@@ -23,9 +24,21 @@ export interface PanelState {
 		readonly terminal: boolean;
 		readonly git: boolean;
 		readonly ui: boolean;
+		readonly telemetry: boolean;
+		readonly remote: boolean;
 	};
 	readonly audit: readonly AuditEntry[];
 	readonly message: string;
+	readonly serverUrl: string;
+	readonly recentServers: readonly string[];
+	readonly signedIn: boolean;
+	readonly displayName: string;
+	readonly email: string;
+	readonly role: string;
+	readonly orgName: string;
+	readonly brandName: string;
+	readonly devspaces: readonly RemoteDevSpace[];
+	readonly remoteMessage: string;
 }
 
 export type PanelMessage =
@@ -35,7 +48,13 @@ export type PanelMessage =
 	| { readonly type: 'setField'; readonly field: 'issuer' | 'audience' | 'scope' | 'clientId' | 'publicMcpUrl'; readonly value: string }
 	| { readonly type: 'copy'; readonly client: ClientKind }
 	| { readonly type: 'connect' }
-	| { readonly type: 'disconnect' };
+	| { readonly type: 'disconnect' }
+	| { readonly type: 'setServerUrl'; readonly value: string }
+	| { readonly type: 'connectServer' }
+	| { readonly type: 'disconnectServer' }
+	| { readonly type: 'connectRemote'; readonly devspaceId: string }
+	| { readonly type: 'openBrowser'; readonly devspaceId: string }
+	| { readonly type: 'copyRemote'; readonly devspaceId: string; readonly client: ClientKind };
 
 export function reducePanel(state: PanelState, message: PanelMessage): PanelState {
 	switch (message.type) {
@@ -47,6 +66,8 @@ export function reducePanel(state: PanelState, message: PanelMessage): PanelStat
 			return { ...state, groups: { ...state.groups, [message.group]: message.enabled }, message: '' };
 		case 'setField':
 			return { ...state, [message.field]: message.value, message: '' };
+		case 'setServerUrl':
+			return { ...state, serverUrl: message.value, remoteMessage: '' };
 		default:
 			return state;
 	}
@@ -59,6 +80,24 @@ export function renderPanelHtml(state: PanelState, nonce: string): string {
 	const audit = state.audit.length === 0
 		? '<p class="empty">No AI tool calls yet.</p>'
 		: state.audit.map(entry => `<li class="${entry.ok ? 'ok' : 'bad'}"><code>${escapeHtml(entry.tool)}</code> ${escapeHtml(entry.argsSummary)} ${entry.error ? `<em>${escapeHtml(entry.error)}</em>` : ''}</li>`).join('');
+	const recent = state.recentServers.map(url => `<option value="${escapeHtml(url)}"></option>`).join('');
+	const identity = state.signedIn
+		? `<div class="identity"><strong>${escapeHtml(state.displayName || state.email || 'Signed in')}</strong>
+			${state.orgName ? `<span> · ${escapeHtml(state.orgName)}</span>` : ''}
+			${state.role ? `<span class="badge">${escapeHtml(state.role)}</span>` : ''}
+			<div class="hint">${escapeHtml(state.email)}</div></div>`
+		: '<p class="hint">Sign in to list remote DevSpaces.</p>';
+	const spaces = state.devspaces.length === 0
+		? '<p class="empty">No remote DevSpaces yet.</p>'
+		: state.devspaces.map(space => `<article class="space">
+			<div><strong>${escapeHtml(space.name)}</strong> <span class="hint">${escapeHtml(space.status)}</span></div>
+			<div class="hint">CPU ${escapeHtml(formatUsage(space.cpuUsed, space.cpuLimit))} · RAM ${escapeHtml(formatMemory(space.memoryUsedMiB, space.memoryMiB))}</div>
+			<div class="row">
+				<button type="button" data-remote="${escapeHtml(space.id)}">Connect Remote</button>
+				<button type="button" data-browser="${escapeHtml(space.id)}">Open in Browser (DevForgeOS)</button>
+				<button type="button" data-copy-remote="${escapeHtml(space.id)}">Copy AI Client Config</button>
+			</div>
+		</article>`).join('');
 	return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -77,15 +116,31 @@ export function renderPanelHtml(state: PanelState, nonce: string): string {
 	.empty, .hint { opacity: .8; }
 	ul { padding-left: 16px; }
 	code { font-family: var(--vscode-editor-font-family); }
+	.badge { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--vscode-widget-border, transparent); font-size: 11px; }
+	.space { padding: 8px 0; border-bottom: 1px solid var(--vscode-widget-border, transparent); }
+	.identity { margin: 8px 0; }
 </style>
 </head>
 <body>
 	<div class="status">
-		<strong>${escapeHtml(effectiveMode(state))}</strong>
+		<strong>${escapeHtml(state.brandName || 'DevForgeOS')}</strong>
+		<span> · ${escapeHtml(effectiveMode(state))}</span>
 		<span> · MCP ${state.running ? 'Running' : 'Stopped'}</span>
 		<span> · ${state.sessions} client${state.sessions === 1 ? '' : 's'}</span>
 		<div class="hint">${escapeHtml(state.endpoint || 'MCP endpoint starts with the server')}</div>
 	</div>
+	<h2>Connect to DevForge Server</h2>
+	<label>DevForge-Server URL</label>
+	<input id="serverUrl" type="text" list="recentServers" value="${escapeHtml(state.serverUrl)}" placeholder="https://devforge.example"/>
+	<datalist id="recentServers">${recent}</datalist>
+	<div class="row">
+		<button id="connectServer" type="button">Connect to DevForge Server</button>
+		<button id="disconnectServer" type="button">Sign out</button>
+	</div>
+	${identity}
+	<h2>Remote DevSpaces</h2>
+	${spaces}
+	<p class="hint">${escapeHtml(state.remoteMessage)}</p>
 	<h2>Server</h2>
 	<label>Auth mode</label>
 	<select id="mode">
@@ -129,11 +184,23 @@ export function renderPanelHtml(state: PanelState, nonce: string): string {
 		document.getElementById('toggle').addEventListener('click', () => post({ type: 'setEnabled', enabled: ${state.running ? 'false' : 'true'} }));
 		document.getElementById('connect').addEventListener('click', () => post({ type: 'connect' }));
 		document.getElementById('disconnect').addEventListener('click', () => post({ type: 'disconnect' }));
+		document.getElementById('connectServer').addEventListener('click', () => post({ type: 'connectServer' }));
+		document.getElementById('disconnectServer').addEventListener('click', () => post({ type: 'disconnectServer' }));
+		document.getElementById('serverUrl').addEventListener('change', (event) => post({ type: 'setServerUrl', value: event.target.value }));
 		for (const input of document.querySelectorAll('[data-group]')) {
 			input.addEventListener('change', () => post({ type: 'setGroup', group: input.dataset.group, enabled: input.checked }));
 		}
 		for (const button of document.querySelectorAll('[data-copy]')) {
 			button.addEventListener('click', () => post({ type: 'copy', client: button.dataset.copy }));
+		}
+		for (const button of document.querySelectorAll('[data-remote]')) {
+			button.addEventListener('click', () => post({ type: 'connectRemote', devspaceId: button.dataset.remote }));
+		}
+		for (const button of document.querySelectorAll('[data-browser]')) {
+			button.addEventListener('click', () => post({ type: 'openBrowser', devspaceId: button.dataset.browser }));
+		}
+		for (const button of document.querySelectorAll('[data-copy-remote]')) {
+			button.addEventListener('click', () => post({ type: 'copyRemote', devspaceId: button.dataset.copyRemote, client: 'grok' }));
 		}
 		for (const field of ['issuer', 'audience', 'scope', 'clientId', 'publicMcpUrl']) {
 			document.getElementById(field).addEventListener('change', (event) => post({ type: 'setField', field, value: event.target.value }));
@@ -150,4 +217,18 @@ export function effectiveMode(state: Pick<PanelState, 'mode' | 'launchMode'>): '
 
 export function escapeHtml(value: string): string {
 	return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] || char);
+}
+
+function formatUsage(used: number, limit: number): string {
+	if (!limit) {
+		return used ? `${used}` : 'n/a';
+	}
+	return `${used}/${limit}`;
+}
+
+function formatMemory(used: number, limit: number): string {
+	if (!limit) {
+		return used ? `${used} MiB` : 'n/a';
+	}
+	return `${used}/${limit} MiB`;
 }

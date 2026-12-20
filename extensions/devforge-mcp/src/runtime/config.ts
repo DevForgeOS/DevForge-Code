@@ -32,13 +32,13 @@ export function readEffectiveConfig(values: {
 	readonly scope: string;
 	readonly clientId: string;
 	readonly publicMcpUrl: string;
-	readonly groups: { readonly workspace: boolean; readonly editor: boolean; readonly terminal: boolean; readonly git: boolean; readonly ui: boolean };
+	readonly groups: { readonly workspace: boolean; readonly editor: boolean; readonly terminal: boolean; readonly git: boolean; readonly ui: boolean; readonly telemetry: boolean; readonly remote: boolean };
 }, env: { readonly [key: string]: string | undefined }): EffectiveConfig {
 	const launchMode = (env.DEVFORGE_MODE || '').trim().toLowerCase() === 'devspace' ? 'devspace' : 'local';
 	const modeSetting = values.modeSetting === 'local' || values.modeSetting === 'devspace' ? values.modeSetting : 'host';
 	const mode = modeSetting === 'host' ? launchMode : modeSetting;
 	const groups = new Set<ToolGroup>();
-	for (const group of ['workspace', 'editor', 'terminal', 'git', 'ui'] as const) {
+	for (const group of ['workspace', 'editor', 'terminal', 'git', 'ui', 'telemetry', 'remote'] as const) {
 		if (values.groups[group]) {
 			groups.add(group);
 		}

@@ -2,7 +2,7 @@
   "name": "devforge-extension-pack",
   "private": true,
   "version": "1.0.0",
-  "description": "DevForge MCP extension and AI client kit. Installs into stock VS Code, Cursor, VSCodium, and openvscode-server.",
+  "description": "DevForgeOS MCP extension and AI client kit. Installs into stock VS Code, Cursor, VSCodium, and openvscode-server.",
   "license": "MIT",
   "type": "module",
   "engines": {

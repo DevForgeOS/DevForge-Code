@@ -1,7 +1,9 @@
 {
   "contract": "devforge.client.v1",
   "id": "devforge.codex",
-  "displayName": "DevForge",
+  "displayName": "DevForgeOS",
+  "brand": "DevForgeOS",
+  "toolGroups": ["workspace", "editor", "terminal", "git", "ui", "telemetry", "remote"],
   "client": "codex",
   "transport": "streamable-http",
   "protocolVersion": "2025-11-25",

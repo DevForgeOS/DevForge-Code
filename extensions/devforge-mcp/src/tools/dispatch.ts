@@ -6,6 +6,8 @@
 import { AuditLog } from '../audit/ringBuffer.ts';
 import type { DevForgeHost, TextEdit } from '../host/contract.ts';
 import { PathEscapeError, narrowRoots, resolveInsideRoots } from '../host/pathGuard.ts';
+import { DevForgeServerError, type MeasurementScope, type MeasurementWindow, type OptimizeAction } from '../remote/serverClient.ts';
+import type { RemoteBridge } from '../remote/remoteSession.ts';
 import { COMMAND_ALLOWLIST, PANE_COMMANDS, TOOL_CATALOG, UI_COMMAND_ALLOWLIST, toolByName, type ToolGroup } from './catalog.ts';
 
 export interface ToolCallResult {
@@ -22,6 +24,8 @@ export interface DispatchRequest {
 	readonly workspaceClaim?: string;
 	readonly name: string;
 	readonly args: unknown;
+	readonly callerToken?: string;
+	readonly remote?: RemoteBridge;
 }
 
 const MAX_RANGE_LINES = 200;
@@ -39,7 +43,9 @@ export async function dispatchTool(request: DispatchRequest): Promise<ToolCallRe
 		return finish(request, summary, false, { error: `tool group ${tool.group} is disabled` });
 	}
 	try {
-		const roots = narrowRoots(await request.host.roots(), request.workspaceClaim);
+		const roots = tool.group === 'telemetry' || tool.group === 'remote'
+			? []
+			: narrowRoots(await request.host.roots(), request.workspaceClaim);
 		const value = await runTool(request, roots, args);
 		return finish(request, summary, true, value);
 	} catch (err) {
@@ -121,6 +127,36 @@ async function runTool(request: DispatchRequest, roots: readonly string[], args:
 		}
 		case 'devforge_audit_log':
 			return { entries: request.audit.recent(clampInt(args.limit, 20, 1, 100)) };
+		case 'devforge.measurements.summary':
+			return remoteCall(request, remote => remote.measurementsSummary({
+				scope: requiredScope(args),
+				window: requiredWindow(args),
+				...(optionalString(args, 'orgId') ? { orgId: optionalString(args, 'orgId') } : {})
+			}, request.callerToken));
+		case 'devforge.measurements.series':
+			return remoteCall(request, remote => remote.measurementsSeries({
+				scope: requiredScope(args),
+				window: requiredWindow(args),
+				...(optionalString(args, 'devspaceId') ? { devspaceId: optionalString(args, 'devspaceId') } : {})
+			}, request.callerToken));
+		case 'devforge.optimization.recommendations': {
+			const summary = await remoteCall(request, remote => remote.measurementsSummary({
+				scope: requiredScope(args),
+				window: optionalWindow(args) ?? '24h',
+				...(optionalString(args, 'orgId') ? { orgId: optionalString(args, 'orgId') } : {})
+			}, request.callerToken)) as { recommendations?: unknown };
+			return { recommendations: Array.isArray(summary.recommendations) ? summary.recommendations : [] };
+		}
+		case 'devforge.optimization.apply':
+			return remoteCall(request, remote => remote.optimize(requiredString(args, 'devspaceId'), {
+				action: requiredAction(args),
+				...(typeof args.cpuLimit === 'number' ? { cpuLimit: args.cpuLimit } : {}),
+				...(typeof args.memoryMiB === 'number' && Number.isInteger(args.memoryMiB) ? { memoryMiB: args.memoryMiB } : {})
+			}, request.callerToken));
+		case 'devforge.remote.list':
+			return remoteCall(request, remote => remote.list());
+		case 'devforge.remote.connect':
+			return remoteCall(request, remote => remote.connect(requiredString(args, 'devspaceId')));
 		default:
 			throw new Error(`unknown tool ${request.name}`);
 	}
@@ -176,6 +212,56 @@ function finish(request: DispatchRequest, summary: string, ok: boolean, value: u
 		text = text.slice(0, MAX_TEXT) + '…';
 	}
 	return { content: [{ type: 'text', text }], structuredContent: body, isError: !ok };
+}
+
+async function remoteCall(request: DispatchRequest, run: (remote: RemoteBridge) => Promise<unknown>): Promise<unknown> {
+	if (!request.remote) {
+		throw new Error('connect to DevForge-Server in the DevForgeOS panel first');
+	}
+	try {
+		return await run(request.remote);
+	} catch (err) {
+		if (err instanceof DevForgeServerError) {
+			const permission = err.requiredPermission ? ` Required permission: ${err.requiredPermission}.` : '';
+			throw new Error(`${err.message}${permission}`.trim());
+		}
+		throw err;
+	}
+}
+
+function requiredScope(args: Record<string, unknown>): MeasurementScope {
+	const value = requiredString(args, 'scope');
+	if (value !== 'self' && value !== 'org' && value !== 'fleet') {
+		throw new Error('scope must be self, org, or fleet');
+	}
+	return value;
+}
+
+function requiredWindow(args: Record<string, unknown>): MeasurementWindow {
+	const value = requiredString(args, 'window');
+	if (value !== '1h' && value !== '24h' && value !== '7d') {
+		throw new Error('window must be 1h, 24h, or 7d');
+	}
+	return value;
+}
+
+function optionalWindow(args: Record<string, unknown>): MeasurementWindow | undefined {
+	const value = optionalString(args, 'window');
+	if (!value) {
+		return undefined;
+	}
+	if (value !== '1h' && value !== '24h' && value !== '7d') {
+		throw new Error('window must be 1h, 24h, or 7d');
+	}
+	return value;
+}
+
+function requiredAction(args: Record<string, unknown>): OptimizeAction {
+	const value = requiredString(args, 'action');
+	if (value !== 'stop_idle' && value !== 'rightsize') {
+		throw new Error('action must be stop_idle or rightsize');
+	}
+	return value;
 }
 
 function summarize(value: unknown): string {

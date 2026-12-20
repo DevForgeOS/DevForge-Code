@@ -1,7 +1,7 @@
 {
   "name": "devforge-mcp",
-  "displayName": "DevForge MCP",
-  "description": "Built-in DevForge MCP server. Local loopback sessions and private DevSpace access through Nomen OAuth 2.1, with token-saving workbench tools.",
+  "displayName": "DevForgeOS",
+  "description": "DevForgeOS MCP server and remote DevSpace connector. Local loopback sessions, DevForge-Server sign-in, and RBAC-enforced telemetry tools.",
   "version": "1.0.0",
   "publisher": "devforge",
   "license": "MIT",
@@ -17,37 +17,46 @@
     "workspace"
   ],
   "activationEvents": [
-    "onStartupFinished"
+    "onStartupFinished",
+    "onUri"
   ],
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
       {
         "command": "devforge.mcp.focus",
-        "title": "DevForge: Focus MCP Panel"
+        "title": "DevForgeOS: Focus MCP Panel"
       },
       {
         "command": "devforge.mcp.toggle",
-        "title": "DevForge: Toggle MCP Server"
+        "title": "DevForgeOS: Toggle MCP Server"
       },
       {
         "command": "devforge.mcp.connectDevSpace",
-        "title": "DevForge: Connect Private DevSpace"
+        "title": "DevForgeOS: Connect Private DevSpace"
       },
       {
         "command": "devforge.mcp.disconnectDevSpace",
-        "title": "DevForge: Disconnect Private DevSpace"
+        "title": "DevForgeOS: Disconnect Private DevSpace"
       },
       {
         "command": "devforge.mcp.copyClientConfig",
-        "title": "DevForge: Copy AI Client Config"
+        "title": "DevForgeOS: Copy AI Client Config"
+      },
+      {
+        "command": "devforge.mcp.connectServer",
+        "title": "DevForgeOS: Connect to DevForge Server"
+      },
+      {
+        "command": "devforge.mcp.connectRemote",
+        "title": "DevForgeOS: Connect Remote DevSpace"
       }
     ],
     "viewsContainers": {
       "activitybar": [
         {
           "id": "devforge-mcp",
-          "title": "DevForge MCP",
+          "title": "DevForgeOS",
           "icon": "media/devforge-mcp.svg"
         }
       ]
@@ -56,13 +65,13 @@
       "devforge-mcp": [
         {
           "id": "devforge.mcp.panel",
-          "name": "DevForge MCP",
+          "name": "DevForgeOS",
           "type": "webview"
         }
       ]
     },
     "configuration": {
-      "title": "DevForge MCP",
+      "title": "DevForgeOS",
       "properties": {
         "devforge.mcp.enabled": {
           "type": "boolean",
@@ -110,6 +119,16 @@
           "type": "boolean",
           "default": true,
           "description": "Expose allowlisted workbench UI tools."
+        },
+        "devforge.mcp.groups.telemetry": {
+          "type": "boolean",
+          "default": true,
+          "description": "Expose RBAC-enforced DevForgeOS measurement and optimization tools."
+        },
+        "devforge.mcp.groups.remote": {
+          "type": "boolean",
+          "default": true,
+          "description": "Expose remote DevSpace list and connect tools."
         },
         "devforge.nomen.issuer": {
           "type": "string",

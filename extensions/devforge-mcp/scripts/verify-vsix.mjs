@@ -22,6 +22,7 @@ for (const required of [
 const manifest = execFileSync('unzip', ['-p', vsix, 'extension/package.json'], { encoding: 'utf8' });
 const pkg = JSON.parse(manifest);
 assert.equal(pkg.name, 'devforge-mcp');
+assert.equal(pkg.displayName, 'DevForgeOS');
 assert.equal(pkg.publisher, 'devforge');
 assert.equal(pkg.main, './dist/extension.js');
 assert.equal(pkg.contributes.viewsContainers.activitybar[0].id, 'devforge-mcp');

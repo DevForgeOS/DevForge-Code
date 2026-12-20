@@ -1,7 +1,9 @@
 {
   "contract": "devforge.client.v1",
   "id": "devforge.grok",
-  "displayName": "DevForge",
+  "displayName": "DevForgeOS",
+  "brand": "DevForgeOS",
+  "toolGroups": ["workspace", "editor", "terminal", "git", "ui", "telemetry", "remote"],
   "client": "grok",
   "transport": "streamable-http",
   "protocolVersion": "2025-11-25",
@@ -10,5 +12,5 @@
     "devspace": "oauth2.1-pkce"
   },
   "entry": "./src/plugin.ts",
-  "instructions": "Use DevForge tools instead of dumping files. Start with workspace roots and symbols, read bounded ranges, check diagnostics, and apply structured edits."
+  "instructions": "Use DevForgeOS tools instead of dumping files. Start with workspace roots and symbols, read bounded ranges, check diagnostics, apply structured edits, and query RBAC-enforced measurements."
 }

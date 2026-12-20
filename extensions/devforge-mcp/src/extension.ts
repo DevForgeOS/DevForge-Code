@@ -10,10 +10,11 @@ import { authorizeWithLoopback } from './auth/loopbackOAuth.ts';
 import { generateSessionToken } from './auth/sessionToken.ts';
 import { createVscodeHost } from './host/vscodeHost.ts';
 import { startMcpServer, type RunningMcpServer } from './mcp/httpServer.ts';
+import { WorkbenchRemote } from './remote/workbenchRemote.ts';
 import { readEffectiveConfig, type EffectiveConfig } from './runtime/config.ts';
 import { renderClientSetup, type ClientKind, type ConnectionProfile } from './setup/clientSetup.ts';
 import { DevForgeMcpPanel } from './ui/panel.ts';
-import { effectiveMode, type PanelState } from './ui/panelModel.ts';
+import { effectiveMode, type PanelMessage, type PanelState } from './ui/panelModel.ts';
 import { formatStatusText } from './ui/statusText.ts';
 
 const SESSION_SECRET = 'devforge.mcp.sessionToken';
@@ -22,6 +23,7 @@ const ACCESS_SECRET = 'devforge.nomen.accessToken';
 let running: RunningMcpServer | undefined;
 let sessionToken = '';
 let statusItem: vscode.StatusBarItem | undefined;
+let remote: WorkbenchRemote | undefined;
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
 	sessionToken = process.env.DEVFORGE_MCP_TOKEN || await context.secrets.get(SESSION_SECRET) || generateSessionToken();
@@ -32,9 +34,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 	statusItem.command = 'devforge.mcp.focus';
 	statusItem.show();
 	const panel = new DevForgeMcpPanel(() => panelState(), message => onPanelMessage(context, message));
+	remote = new WorkbenchRemote(context, () => panel.refresh());
+	await remote.restore();
 	context.subscriptions.push(
 		statusItem,
 		vscode.window.registerWebviewViewProvider(DevForgeMcpPanel.viewId, panel, { webviewOptions: { retainContextWhenHidden: true } }),
+		vscode.window.registerUriHandler({
+			handleUri: uri => remote?.handleUri(uri) ?? Promise.resolve()
+		}),
 		vscode.workspace.onDidChangeConfiguration(event => {
 			if (event.affectsConfiguration('devforge.mcp') || event.affectsConfiguration('devforge.nomen')) {
 				void restart().then(() => panel.refresh());
@@ -47,7 +54,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 		}),
 		vscode.commands.registerCommand('devforge.mcp.connectDevSpace', () => connectDevSpace(context)),
 		vscode.commands.registerCommand('devforge.mcp.disconnectDevSpace', () => context.secrets.delete(ACCESS_SECRET)),
-		vscode.commands.registerCommand('devforge.mcp.copyClientConfig', (client: ClientKind = 'grok') => copyClient(context, client))
+		vscode.commands.registerCommand('devforge.mcp.copyClientConfig', (client: ClientKind = 'grok') => copyClient(context, client)),
+		vscode.commands.registerCommand('devforge.mcp.connectServer', () => remote?.connectServer()),
+		vscode.commands.registerCommand('devforge.mcp.connectRemote', (devspaceId?: string) => devspaceId ? remote?.connectDevSpace(devspaceId) : undefined)
 	);
 	await restart();
 	panel.refresh();
@@ -77,7 +86,7 @@ async function restart(): Promise<void> {
 		return;
 	}
 	if (config.mode === 'devspace' && !config.issuer) {
-		void vscode.window.showWarningMessage('DevForge DevSpace mode needs a Nomen issuer. Set it in the DevForge MCP panel.');
+		void vscode.window.showWarningMessage('DevForgeOS DevSpace mode needs a Nomen issuer. Set it in the DevForgeOS panel.');
 		return;
 	}
 	try {
@@ -89,10 +98,11 @@ async function restart(): Promise<void> {
 			workspace: createVscodeHost(),
 			groups: () => currentConfig().groups,
 			publicBaseUrl: config.publicMcpUrl ? config.publicMcpUrl.replace(/\/mcp$/, '') : undefined,
-			projectsRoot: process.env.DEVFORGE_PROJECTS_ROOT
+			projectsRoot: process.env.DEVFORGE_PROJECTS_ROOT,
+			...(remote ? { remote: remote.bridge() } : {})
 		});
 	} catch (err) {
-		void vscode.window.showErrorMessage(`DevForge MCP failed to listen: ${err instanceof Error ? err.message : 'unknown error'}`);
+		void vscode.window.showErrorMessage(`DevForgeOS MCP failed to listen: ${err instanceof Error ? err.message : 'unknown error'}`);
 	}
 	refreshStatus(currentConfig());
 }
@@ -114,7 +124,9 @@ function currentConfig(): EffectiveConfig {
 			editor: mcp.get<boolean>('groups.editor') !== false,
 			terminal: mcp.get<boolean>('groups.terminal') !== false,
 			git: mcp.get<boolean>('groups.git') !== false,
-			ui: mcp.get<boolean>('groups.ui') !== false
+			ui: mcp.get<boolean>('groups.ui') !== false,
+			telemetry: mcp.get<boolean>('groups.telemetry') !== false,
+			remote: mcp.get<boolean>('groups.remote') !== false
 		}
 	}, process.env);
 }
@@ -132,11 +144,12 @@ function refreshStatus(config: EffectiveConfig): void {
 		return;
 	}
 	statusItem.text = formatStatusText({ mode: config.mode, running: Boolean(running), sessions: running?.sessionCount() ?? 0 });
-	statusItem.tooltip = running ? running.url : 'DevForge MCP is stopped';
+	statusItem.tooltip = running ? running.url : 'DevForgeOS MCP is stopped';
 }
 
 function panelState(): PanelState {
 	const config = currentConfig();
+	const remoteState = remote?.snapshot();
 	return {
 		launchMode: config.launchMode,
 		mode: config.modeSetting,
@@ -153,14 +166,26 @@ function panelState(): PanelState {
 			editor: config.groups.has('editor'),
 			terminal: config.groups.has('terminal'),
 			git: config.groups.has('git'),
-			ui: config.groups.has('ui')
+			ui: config.groups.has('ui'),
+			telemetry: config.groups.has('telemetry'),
+			remote: config.groups.has('remote')
 		},
 		audit: running?.audit.recent(20) ?? [],
-		message: ''
+		message: '',
+		serverUrl: remoteState?.serverUrl || '',
+		recentServers: remoteState?.recentServers ?? [],
+		signedIn: remoteState?.signedIn === true,
+		displayName: remoteState?.displayName || '',
+		email: remoteState?.email || '',
+		role: remoteState?.role || '',
+		orgName: remoteState?.orgName || '',
+		brandName: remoteState?.brandName || 'DevForgeOS',
+		devspaces: remoteState?.devspaces ?? [],
+		remoteMessage: remoteState?.remoteMessage || ''
 	};
 }
 
-async function onPanelMessage(context: vscode.ExtensionContext, message: { type: string; mode?: string; enabled?: boolean; group?: string; value?: string; field?: string; client?: ClientKind }): Promise<void> {
+async function onPanelMessage(context: vscode.ExtensionContext, message: PanelMessage | { type: string; mode?: string; enabled?: boolean; group?: string; value?: string; field?: string; client?: ClientKind; devspaceId?: string }): Promise<void> {
 	const mcp = vscode.workspace.getConfiguration('devforge.mcp');
 	const nomen = vscode.workspace.getConfiguration('devforge.nomen');
 	if (message.type === 'setMode' && message.mode) {
@@ -179,7 +204,19 @@ async function onPanelMessage(context: vscode.ExtensionContext, message: { type:
 		await connectDevSpace(context);
 	} else if (message.type === 'disconnect') {
 		await context.secrets.delete(ACCESS_SECRET);
-		void vscode.window.showInformationMessage('DevForge forgot the Nomen access token.');
+		void vscode.window.showInformationMessage('DevForgeOS forgot the Nomen access token.');
+	} else if (message.type === 'setServerUrl' && message.value !== undefined) {
+		await remote?.setServerUrl(message.value);
+	} else if (message.type === 'connectServer') {
+		await remote?.connectServer();
+	} else if (message.type === 'disconnectServer') {
+		await remote?.disconnectServer();
+	} else if (message.type === 'connectRemote' && message.devspaceId) {
+		await remote?.connectDevSpace(message.devspaceId);
+	} else if (message.type === 'openBrowser' && message.devspaceId) {
+		await remote?.openBrowser(message.devspaceId);
+	} else if (message.type === 'copyRemote' && message.devspaceId) {
+		await remote?.copyRemoteClient(message.devspaceId, message.client ?? 'grok');
 	}
 	refreshStatus(currentConfig());
 }
@@ -187,7 +224,7 @@ async function onPanelMessage(context: vscode.ExtensionContext, message: { type:
 async function connectDevSpace(context: vscode.ExtensionContext): Promise<void> {
 	const config = currentConfig();
 	if (!config.issuer) {
-		void vscode.window.showErrorMessage('Set the Nomen issuer in the DevForge MCP panel first.');
+		void vscode.window.showErrorMessage('Set the Nomen issuer in the DevForgeOS panel first.');
 		return;
 	}
 	try {
@@ -199,7 +236,7 @@ async function connectDevSpace(context: vscode.ExtensionContext): Promise<void> 
 			openUrl: url => vscode.env.openExternal(vscode.Uri.parse(url))
 		});
 		await context.secrets.store(ACCESS_SECRET, result.accessToken);
-		void vscode.window.showInformationMessage('DevForge connected to Nomen. Copy a client config to install it.');
+		void vscode.window.showInformationMessage('DevForgeOS connected to Nomen. Copy a client config to install it.');
 	} catch (err) {
 		void vscode.window.showErrorMessage(`Nomen connect failed: ${err instanceof Error ? err.message : 'unknown error'}`);
 	}

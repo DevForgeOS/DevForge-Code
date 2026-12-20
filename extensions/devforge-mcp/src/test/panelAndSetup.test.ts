@@ -23,9 +23,19 @@ const state: PanelState = {
 	scope: 'devforge:mcp',
 	clientId: 'devforge',
 	publicMcpUrl: '',
-	groups: { workspace: true, editor: true, terminal: false, git: true, ui: true },
+	groups: { workspace: true, editor: true, terminal: false, git: true, ui: true, telemetry: true, remote: true },
 	audit: [],
-	message: ''
+	message: '',
+	serverUrl: '',
+	recentServers: [],
+	signedIn: false,
+	displayName: '',
+	email: '',
+	role: '',
+	orgName: '',
+	brandName: 'DevForgeOS',
+	devspaces: [],
+	remoteMessage: ''
 };
 
 test('panel state and status text stay UI-driven', () => {
@@ -35,7 +45,9 @@ test('panel state and status text stay UI-driven', () => {
 	assert.equal(html.includes('<script nonce="nonce">'), true);
 	assert.equal(html.includes('&lt;script&gt;'), true);
 	assert.equal(escapeHtml(`"'<>&`), '&quot;&#39;&lt;&gt;&amp;');
-	assert.equal(formatStatusText({ mode: 'devspace', running: false, sessions: 0 }), '$(server) DevForge DevSpace · MCP Stopped · 0');
+	assert.equal(formatStatusText({ mode: 'devspace', running: false, sessions: 0 }), '$(server) DevForgeOS DevSpace · MCP Stopped · 0');
+	assert.match(html, /Connect to DevForge Server/);
+	assert.match(html, /DevForgeOS/);
 	const config = readEffectiveConfig({
 		enabled: true,
 		modeSetting: 'host',
@@ -45,7 +57,7 @@ test('panel state and status text stay UI-driven', () => {
 		scope: '',
 		clientId: '',
 		publicMcpUrl: '',
-		groups: { workspace: true, editor: true, terminal: true, git: true, ui: true }
+		groups: { workspace: true, editor: true, terminal: true, git: true, ui: true, telemetry: true, remote: true }
 	}, { DEVFORGE_MODE: 'devspace', NOMEN_ISSUER: 'https://auth.example.test' });
 	assert.equal(config.mode, 'devspace');
 	assert.equal(config.issuer, 'https://auth.example.test');
@@ -60,6 +72,7 @@ test('client setup documents share one contract', () => {
 	assert.equal(grok.contract, 'devforge.client.v1');
 	assert.equal(grok.authorization, 'Bearer secret');
 	assert.match(grok.instructions, /devforge_diagnostics/);
+	assert.equal((grok as { brand?: string }).brand, 'DevForgeOS');
 	assert.equal(claude.mcpServers.devforge.url, profile.mcpUrl);
 	assert.equal(claude.mcpServers.devforge.headers.Authorization, 'Bearer secret');
 	assert.match(codex, new RegExp(`url = "http://${LOOPBACK_HOST.replace(/\./g, '\\.')}:8095/mcp"`));

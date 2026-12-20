@@ -10,6 +10,7 @@ import { createFilesystemHost } from './host/filesystemHost.ts';
 import type { DevForgeHost } from './host/contract.ts';
 import { startMcpServer, type RunningMcpServer } from './mcp/httpServer.ts';
 import { LOOPBACK_HOST } from './runtime/config.ts';
+import type { RemoteBridge } from './remote/remoteSession.ts';
 import type { ToolGroup } from './tools/catalog.ts';
 
 export interface FixtureServerOptions {
@@ -25,6 +26,7 @@ export interface FixtureServerOptions {
 	readonly port?: number;
 	readonly projectsRoot?: string;
 	readonly groups?: ReadonlySet<ToolGroup>;
+	readonly remote?: RemoteBridge;
 }
 
 export async function startFixtureServer(options: FixtureServerOptions): Promise<RunningMcpServer & { token?: string }> {
@@ -44,8 +46,9 @@ export async function startFixtureServer(options: FixtureServerOptions): Promise
 		mode: options.mode,
 		auth,
 		workspace: options.workspace ?? createFilesystemHost({ roots: options.roots }),
-		groups: options.groups ?? new Set<ToolGroup>(['workspace', 'editor', 'terminal', 'git', 'ui']),
-		projectsRoot: options.projectsRoot
+		groups: options.groups ?? new Set<ToolGroup>(['workspace', 'editor', 'terminal', 'git', 'ui', 'telemetry', 'remote']),
+		projectsRoot: options.projectsRoot,
+		...(options.remote ? { remote: options.remote } : {})
 	});
 	return token ? { ...running, token } : running;
 }

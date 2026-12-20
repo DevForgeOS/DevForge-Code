@@ -1,11 +1,11 @@
-# DevForge Extension Pack & AI Client Kit
+# DevForgeOS Extension Pack & AI Client Kit
 
-Standalone DevForge MCP extension and the AI clients that speak to it. This repository is not a Code-OSS fork. The extension packages as a normal `.vsix` and installs into stock VS Code, Cursor, VSCodium, or `openvscode-server`.
+Standalone DevForgeOS MCP extension and the AI clients that speak to it. This repository is not a Code-OSS fork. The extension packages as a normal `.vsix` and installs into stock VS Code, Cursor, VSCodium, or `openvscode-server`.
 
 ## Layout
 
 ```
-extensions/devforge-mcp/   MCP server and workbench UI
+extensions/devforge-mcp/   MCP server, DevForgeOS sidebar, and remote DevSpace connector
 clients/grok/              HTTP plugin and end-to-end test
 clients/codex/             Codex adapter manifest and setup generator
 clients/claude/            Claude adapter manifest and setup generator
@@ -19,10 +19,11 @@ The server speaks MCP Streamable HTTP on a loopback port (default `8095`) and a 
 
 * **Local.** A per-session bearer token. Requests whose `Host` is not loopback are rejected.
 * **DevSpace.** RS256 Nomen OAuth 2.1 JWTs. The issuer comes from the panel or `NOMEN_ISSUER`. The server checks audience, scope, and the workspace claim, and publishes OAuth protected-resource metadata. JWKS comes from the issuer's discovery document.
+* **DevForge-Server.** Enter a server URL in the DevForgeOS sidebar, sign in with the RFC 8252 loopback PKCE flow, and pick a remote DevSpace. Tokens stay in VS Code SecretStorage and refresh through `POST /api/v1/auth/token/refresh`. Clicking **Open in Local DevForge** in the Operations Panel opens `vscode://devforge.devforge-mcp/connect?server=<url>&devspace=<id>`.
 
-Tool groups (workspace, editor, terminal, git, UI) toggle from the sidebar. Workspace tools cover search, symbols, definition, references, and hover. Editor tools cover ranged reads, live diagnostics, and structured edits. Terminal tools run tasks and an allowlisted command set. UI tools run an allowlisted set of workbench commands and write every call to an audit ring buffer.
+Tool groups (workspace, editor, terminal, git, UI, telemetry, remote) toggle from the sidebar. Workspace tools cover search, symbols, definition, references, and hover. Editor tools cover ranged reads, live diagnostics, and structured edits. Terminal tools run tasks and an allowlisted command set. UI tools run an allowlisted set of workbench commands and write every call to an audit ring buffer. Telemetry tools query RBAC-enforced measurements and apply idle-stop or rightsize actions. Remote tools list and connect DevSpaces.
 
-The status bar shows Local or DevSpace plus MCP status. The **DevForge MCP** view sets the mode, tool groups, Nomen issuer, and one-click Grok, Codex, and Claude pairing.
+The status bar shows DevForgeOS Local or DevSpace plus MCP status. The **DevForgeOS** view sets the mode, tool groups, Nomen issuer, DevForge-Server URL, and one-click Grok, Codex, and Claude pairing.
 
 ## Install
 
@@ -61,6 +62,6 @@ npm run package:vsix
 npm run verify
 ```
 
-`npm test` runs the extension unit tests (HTTP, Nomen JWT, loopback OAuth, path guard, panel) and the client tests (Grok against a live server, Codex and Claude adapters). `npm run verify` typechecks, tests, packages the `.vsix`, and checks that the archive contains the extension manifest, the activity-bar icon, and the extension, stdio, and standalone bundles.
+`npm test` runs the extension unit tests (HTTP, Nomen JWT, loopback OAuth, path guard, panel, DevForge-Server client, SSH config, RBAC telemetry) and the client tests (Grok against a live server and a mock DevForge-Server, Codex and Claude adapters). `npm run verify` typechecks, tests, packages the `.vsix`, and checks that the archive contains the extension manifest, the activity-bar icon, and the extension, stdio, and standalone bundles.
 
 Forgejo CI is `.forgejo/workflows/ci.yml`. Set the repository variable `DEVFORGE_RUNNER` to override the default `ubuntu-latest` runner.

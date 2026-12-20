@@ -32,7 +32,7 @@ test('Grok plugin discovers DevForge tools and calls workspace, diagnostics, and
 		assert.equal(session.instructions, TOKEN_SAVING_INSTRUCTIONS);
 		const tools = await session.listTools();
 		const names = tools.map(tool => tool.name);
-		for (const required of ['devforge_workspace_roots', 'devforge_diagnostics', 'devforge_reveal_pane', 'devforge_text_search']) {
+		for (const required of ['devforge_workspace_roots', 'devforge_diagnostics', 'devforge_reveal_pane', 'devforge_text_search', 'devforge.measurements.summary', 'devforge.remote.list']) {
 			assert.ok(names.includes(required), required);
 		}
 		const roots = await session.callTool('devforge_workspace_roots', {});

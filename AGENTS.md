@@ -4,7 +4,7 @@ This repository is a VS Code extension plus an AI client kit. Do not treat it as
 
 ## Layers
 
-* `extensions/devforge-mcp` is the product. `src/extension.ts` is the workbench entry. `src/mcp/httpServer.ts` is Streamable HTTP. `src/stdioBridge.ts` is the stdio bridge. `src/host/vscodeHost.ts` talks to the workbench. `src/host/filesystemHost.ts` is the host used by tests and the standalone fixture. `src/auth` is local bearer tokens and Nomen RS256 validation. `src/tools` is the catalog and dispatcher. `src/ui` is the status bar text and the sidebar webview. `src/setup/clientSetup.ts` is the `devforge.client.v1` contract.
+* `extensions/devforge-mcp` is the product. `src/extension.ts` is the workbench entry. `src/mcp/httpServer.ts` is Streamable HTTP. `src/stdioBridge.ts` is the stdio bridge. `src/host/vscodeHost.ts` talks to the workbench. `src/host/filesystemHost.ts` is the host used by tests and the standalone fixture. `src/auth` is local bearer tokens and Nomen RS256 validation. `src/remote` is the DevForge-Server client, SecretStorage tokens, loopback PKCE, and managed SSH config. `src/tools` is the catalog and dispatcher. `src/ui` is the status bar text and the DevForgeOS sidebar webview. `src/setup/clientSetup.ts` is the `devforge.client.v1` contract.
 * `clients/grok` is a working HTTP plugin. Its integration test starts the fixture server in the extension package.
 * `clients/codex` and `clients/claude` re-export the same contract as setup generators. Keep their manifests on `devforge.client.v1` and `streamable-http`.
 
@@ -28,3 +28,5 @@ npm run verify
 * DevSpace mode requires RS256, the configured issuer, audience, and scope, and refuses a workspace claim outside the open roots.
 * Tool calls outside the workspace root fail. UI commands outside the allowlist fail. Both are audited.
 * Grok, Codex, and Claude setup documents carry `devforge.client.v1`.
+* Telemetry and remote MCP tools forward the signed-in DevForge-Server token and surface 403 RBAC denials with the required permission.
+* The DevForge-Server URL is entered in the DevForgeOS sidebar. Tokens never go into plaintext settings.
